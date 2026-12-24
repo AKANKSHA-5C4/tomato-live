@@ -46,7 +46,12 @@ public class SecurityConfig {
                         return;
                     }
                     String token = auth.substring(7);
-                    boolean isEvalToken = token.startsWith("tok_") && (EvalController.riderTokens.containsValue(token) || EvalController.restaurantTokens.containsValue(token) || EvalController.customerTokens.containsValue(token));
+                    boolean isEvalToken = false;
+                    String evalRole = null; String evalId = null;
+                    for (var e : EvalController.riderTokens.entrySet()) if (e.getValue().equals(token)) { evalRole = "RIDER"; evalId = e.getKey(); }
+                    for (var e : EvalController.restaurantTokens.entrySet()) if (e.getValue().equals(token)) { evalRole = "RESTAURANT"; evalId = e.getKey(); }
+                    for (var e : EvalController.customerTokens.entrySet()) if (e.getValue().equals(token)) { evalRole = "CUSTOMER"; evalId = e.getKey(); }
+                    isEvalToken = evalRole != null;
                     boolean isJwt = false;
                     String userId = "user";
                     String role = "CUSTOMER";
@@ -57,9 +62,20 @@ public class SecurityConfig {
                             role = jwt.getRole(token);
                         }
                     } catch (Exception e) { isJwt = false; }
+                    if (isEvalToken) { role = evalRole; userId = evalId; }
                     if (!isEvalToken && !isJwt) {
                         res.setStatus(401); res.setContentType("application/json");
                         res.getWriter().write("{\"error\":\"unauthorized\",\"code\":\"INVALID_TOKEN\",\"message\":\"Invalid or expired token\"}");
+                        return;
+                    }
+                    String method = req.getMethod();
+                    boolean forbidden =
+                        (method.equals("POST") && path.equals("/api/orders") && !role.equals("CUSTOMER") && !role.equals("ADMIN")) ||
+                        (path.startsWith("/api/riders/") && !role.equals("RIDER") && !role.equals("ADMIN")) ||
+                        (path.startsWith("/api/dispatch/") && !role.equals("ADMIN"));
+                    if (forbidden) {
+                        res.setStatus(403); res.setContentType("application/json");
+                        res.getWriter().write("{\"error\":\"forbidden\",\"code\":\"WRONG_ROLE\",\"message\":\"Role " + role + " cannot access this endpoint\"}");
                         return;
                     }
                     UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(userId, null, List.of(new SimpleGrantedAuthority("ROLE_" + role)));

@@ -74,8 +74,24 @@ public class DispatchService {
                 expireOffer(o);
             }
         }
+        if (orderToRider.containsKey(orderId)) return null;
+        for (Offer o : offers.values()) {
+            if (o.orderId.equals(orderId) && o.status.equals("PENDING")
+                    && System.currentTimeMillis() <= o.expiresAt) return o;
+        }
         String riderId = findNearestAvailable(restLat, restLng, orderId);
-        if (riderId == null) return null;
+        if (riderId == null) {
+            Thread retry = new Thread(() -> {
+                try { Thread.sleep(5000); } catch (Exception e) {}
+                orders.findById(orderId).ifPresent(ord -> {
+                    if ("READY".equals(ord.status) && !orderToRider.containsKey(orderId))
+                        enqueue(orderId, restLat, restLng);
+                });
+            });
+            retry.setDaemon(true);
+            retry.start();
+            return null;
+        }
 
         Offer o = new Offer();
         o.offerId = UUID.randomUUID().toString();

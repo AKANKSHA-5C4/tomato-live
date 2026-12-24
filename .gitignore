@@ -5,3 +5,7 @@ target/
 .vscode/
 *.db
 body.json
+
+__pycache__/
+*.mv.db
+*.trace.db
