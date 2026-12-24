@@ -32,6 +32,21 @@ public class OrderController {
         return false;
     }
 
+    private String roleOf(String auth) {
+        String token = auth == null ? "" : auth.replace("Bearer ", "");
+        if (token.startsWith("tok_cust_")) return "CUSTOMER";
+        if (token.startsWith("tok_rest_")) return "RESTAURANT";
+        if (token.startsWith("tok_rider_")) return "RIDER";
+        try {
+            String payload = new String(java.util.Base64.getUrlDecoder().decode(token.split("\\.")[1]));
+            if (payload.contains("CUSTOMER")) return "CUSTOMER";
+            if (payload.contains("RESTAURANT")) return "RESTAURANT";
+            if (payload.contains("RIDER")) return "RIDER";
+            if (payload.contains("ADMIN")) return "ADMIN";
+        } catch (Exception ignored) {}
+        return "UNKNOWN";
+    }
+
     @PostMapping
     public Map<String, Object> create(@RequestHeader(value = "Idempotency-Key", required = false) String key,
                                       @RequestBody Map<String, Object> body) {
@@ -63,9 +78,18 @@ public class OrderController {
     }
 
     @PostMapping("/{id}/status")
-    public Map<String, Object> updateStatus(@PathVariable String id, @RequestBody Map<String, String> body) {
+    public Map<String, Object> updateStatus(@PathVariable String id, @RequestBody Map<String, String> body,
+                                            @RequestHeader(value = "Authorization", required = false) String auth) {
         Order o = orders.findById(id).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Order not found"));
         String next = body.get("status");
+        String role = roleOf(auth);
+        boolean allowed = role.equals("ADMIN")
+            || (role.equals("RESTAURANT") && (next.equals("ACCEPTED") || next.equals("READY") || next.equals("CANCELLED")))
+            || (role.equals("RIDER") && (next.equals("PICKED_UP") || next.equals("DELIVERED")))
+            || (role.equals("CUSTOMER") && next.equals("CANCELLED"));
+        if (!allowed) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "Role " + role + " cannot set " + next);
+        }
         if (next.equals("ACCEPTED") && !"PAID".equals(o.paymentStatus)) {
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "Payment not completed");
         }
