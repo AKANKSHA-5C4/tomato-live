@@ -56,3 +56,23 @@ Redis GEO / PostGIS behind the same interface.
 Integration tests cover dispatch races, offer expiry/retry, role
 permissions, idempotent order creation and webhook signature/replay checks.
 A simulator script creates 200 orders and 100 moving riders.
+## Feature status
+- Done: JWT auth and roles, idempotent orders, status state machine,
+  dispatch with 30s offers and retry, rider location pings, SSE tracking
+  with ETA, HMAC payment webhook with replay protection, AI support,
+  eval actor test hook, simulator script.
+- Not done: real payment provider, persistent Postgres, Redis GEO,
+  push notifications.
+
+## Test logins
+No seeded accounts. Create users with POST /api/auth/register
+(role: customer, restaurant, rider, admin), then POST /api/auth/login
+to get a JWT. For evaluation, POST /api/eval/actors creates test
+customers, restaurants and riders when EVAL_ENABLED=true.
+
+## AI usage log
+AI assistance was used for code scaffolding, debugging deployment and
+test issues, and drafting documentation. All endpoints were tested
+manually against the live deployment, and design decisions
+(dispatch locking, webhook verification, SSE tracking) were reviewed
+and verified by me.
